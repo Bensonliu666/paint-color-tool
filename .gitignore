@@ -1,5 +1,6 @@
 # Built application files
 *.apk
+!调色工具-debug.apk
 *.aar
 *.ap_
 *.aab
@@ -95,7 +96,6 @@ lint/reports/
 Thumbs.db
 
 # Project specific
-调色工具-debug.apk
 query_image.png
 issue1.png
 issue2.png
