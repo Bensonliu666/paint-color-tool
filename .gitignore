@@ -1,6 +1,6 @@
 # Built application files
 *.apk
-!调色工具-debug.apk
+!调色工具-2.0-debug.apk
 *.aar
 *.ap_
 *.aab
@@ -100,3 +100,4 @@ query_image.png
 issue1.png
 issue2.png
 issue3.png
+move_file.png

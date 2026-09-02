@@ -7,6 +7,7 @@ plugins {
 }
 
 // 中文路径会导致Android测试类加载失败，将构建输出重定向到纯英文路径
+// 注意：必须与源码同盘符，否则 KSP/Room 生成代码跨盘计算相对路径会报错
 allprojects {
-    layout.buildDirectory.set(file("C:/ColorToolBuild/${project.name}"))
+    layout.buildDirectory.set(file("E:/ColorToolBuild/${project.name}"))
 }

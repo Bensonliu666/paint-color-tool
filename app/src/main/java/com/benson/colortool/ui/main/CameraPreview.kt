@@ -41,6 +41,8 @@ fun CameraPreview(
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
                 scaleType = PreviewView.ScaleType.FILL_CENTER
+                // 强制使用 TextureView 模式，避免 SurfaceView 画面穿透到状态栏后面
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             }
         },
         update = { previewView ->

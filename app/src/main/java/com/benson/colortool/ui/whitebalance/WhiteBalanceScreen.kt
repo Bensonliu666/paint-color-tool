@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.benson.colortool.data.model.ColorRGB
 import com.benson.colortool.ui.main.CameraPreview
 import com.benson.colortool.ui.main.DraggablePicker
+import com.benson.colortool.ui.main.ManualInputDialog
 import com.benson.colortool.util.ColorUtils
 
 /**
@@ -46,6 +48,8 @@ fun WhiteBalanceScreen(
     var pickerOffset by remember { mutableStateOf(Offset.Zero) }
     var latestFrame by remember { mutableStateOf<Bitmap?>(null) }
     var sampledColor by remember { mutableStateOf<ColorRGB?>(null) }
+    var showManualInput by remember { mutableStateOf(false) }
+    var manualOverride by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -84,7 +88,7 @@ fun WhiteBalanceScreen(
             CameraPreview(
                 onFrameBitmap = { bitmap ->
                     latestFrame = bitmap
-                    if (pickerOffset != Offset.Zero && previewWidth > 0 && previewHeight > 0) {
+                    if (!manualOverride && pickerOffset != Offset.Zero && previewWidth > 0 && previewHeight > 0) {
                         // 坐标转换：屏幕坐标 -> bitmap坐标
                         val scaleX = bitmap.width.toFloat() / previewWidth
                         val scaleY = bitmap.height.toFloat() / previewHeight
@@ -110,7 +114,11 @@ fun WhiteBalanceScreen(
             )
             DraggablePicker(
                 radiusDp = 40,
-                onPositionChanged = { pickerOffset = it }
+                xRangeMax = if (previewWidth > 0) previewWidth.toFloat() else 0f,
+                onPositionChanged = {
+                    pickerOffset = it
+                    manualOverride = false
+                }
             )
             // 中心参考框
             Box(
@@ -154,8 +162,11 @@ fun WhiteBalanceScreen(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(onClick = onBack) {
+                OutlinedButton(onClick = onBack) {
                     Text("返回")
+                }
+                OutlinedButton(onClick = { showManualInput = true }) {
+                    Text("手动输入")
                 }
                 Button(
                     onClick = {
@@ -170,5 +181,18 @@ fun WhiteBalanceScreen(
                 }
             }
         }
+    }
+
+    // 手动输入弹窗
+    if (showManualInput) {
+        ManualInputDialog(
+            initialColor = sampledColor ?: ColorRGB.WHITE,
+            onConfirm = { color ->
+                sampledColor = color
+                manualOverride = true
+                showManualInput = false
+            },
+            onDismiss = { showManualInput = false }
+        )
     }
 }

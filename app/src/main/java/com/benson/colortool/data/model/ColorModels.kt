@@ -61,12 +61,3 @@ data class PaintSuggestion(
     val matchPercent: Int  // 0-100
 )
 
-/**
- * 色卡条目
- */
-data class ColorCardItem(
-    val id: Long = 0,
-    val name: String,
-    val color: ColorRGB,
-    val createdAt: Long = System.currentTimeMillis()
-)

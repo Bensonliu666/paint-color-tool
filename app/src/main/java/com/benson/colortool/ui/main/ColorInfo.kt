@@ -29,12 +29,14 @@ import com.benson.colortool.util.ColorUtils
  * 颜色信息显示块
  * @param title 标题（参照色/对比色）
  * @param color 颜色值
+ * @param name 色号或颜色名称（可选，显示在标题下方，如 "90YR 83/053"）
  */
 @Composable
 fun ColorInfoBlock(
     title: String,
     color: ColorRGB,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    name: String? = null
 ) {
     val cmyk = ColorUtils.rgbToCmyk(color)
     val lab = ColorUtils.rgbToLab(color)
@@ -51,6 +53,15 @@ fun ColorInfoBlock(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
+        // 色号/颜色名称（从色卡选择时显示）
+        if (!name.isNullOrBlank()) {
+            Text(
+                text = name,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
         Spacer(modifier = Modifier.height(6.dp))
 
         // 颜色块

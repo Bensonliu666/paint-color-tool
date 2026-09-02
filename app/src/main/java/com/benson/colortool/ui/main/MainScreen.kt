@@ -81,7 +81,7 @@ fun MainScreen(
         PaintCalculator.calculate(correctedReference, correctedCurrent)
     }
 
-    // 手动输入弹窗状态
+    // 手动输入弹窗状态（纯色模式下由左半屏"输入颜色"按钮触发）
     var showManualInput by remember { mutableStateOf(false) }
 
     // 保存到色卡弹窗
@@ -111,7 +111,7 @@ fun MainScreen(
                 val bitmap = android.graphics.BitmapFactory.decodeStream(inputStream)
                 inputStream?.close()
                 if (bitmap != null) {
-                    viewModel.setLeftImageMode(true, bitmap)
+                    viewModel.setLeftImageBitmap(bitmap)
                 }
             } catch (_: Exception) {
                 // 忽略错误
@@ -155,14 +155,16 @@ fun MainScreen(
                     viewModel.setDryWetFactor(factor)
                     currentScreen = Screen.MAIN
                 },
-                onBack = { currentScreen = Screen.MAIN }
+                onBack = { currentScreen = Screen.MAIN },
+                currentFactor = uiState.dryWetFactor
             )
             return
         }
         Screen.COLOR_CARD -> {
             ColorCardScreen(
-                onColorSelected = { color ->
-                    viewModel.updateReferenceColor(color)
+                onColorSelected = { color, name ->
+                    // 点击色卡色号 → 记录色号/名称并切换到纯色模式（参照色显示在纯色取色圆圈）
+                    viewModel.setReferenceFromColorCard(color, name)
                     currentScreen = Screen.MAIN
                 },
                 onBack = { currentScreen = Screen.MAIN }
@@ -184,9 +186,11 @@ fun MainScreen(
             onPickerSizeIncrease = { viewModel.setPickerRadius(uiState.pickerRadiusDp + 5) },
             onPickerSizeDecrease = { viewModel.setPickerRadius(uiState.pickerRadiusDp - 5) },
             pickerRadius = uiState.pickerRadiusDp,
+            leftMode = uiState.leftMode,
             onPickImage = { imagePickerLauncher.launch("image/*") },
-            onSwitchToCamera = { viewModel.setLeftImageMode(false) },
-            isLeftImageMode = uiState.isLeftImageMode,
+            onSwitchToCamera = { viewModel.switchToCameraMode() },
+            onSwitchToAlbum = { viewModel.switchToAlbumMode() },
+            onSwitchToColor = { viewModel.switchToColorMode() },
             onWhiteBalance = { currentScreen = Screen.WHITE_BALANCE },
             onDryWetCalibrate = { currentScreen = Screen.DRY_WET_CALIBRATE },
             onColorCard = { currentScreen = Screen.COLOR_CARD }
@@ -217,8 +221,8 @@ fun MainScreen(
                         val scaleX = if (captureAreaWidth > 0) bitmap.width.toFloat() / captureAreaWidth else 1f
                         val scaleY = if (captureAreaHeight > 0) bitmap.height.toFloat() / captureAreaHeight else 1f
                         val bitmapSampleRadius = (sampleRadius * ((scaleX + scaleY) / 2f)).toInt().coerceAtLeast(1)
-                        // 参照取色点：只有在摄像头模式下才从摄像头取色
-                        if (!uiState.isLeftImageMode && refPickerOffset != Offset.Zero) {
+                        // 参照取色点：只有在相机模式下才从摄像头取色
+                        if (uiState.leftMode == LeftMode.CAMERA && refPickerOffset != Offset.Zero) {
                             val bx = (refPickerOffset.x * scaleX).coerceIn(0f, bitmap.width - 1f)
                             val by = (refPickerOffset.y * scaleY).coerceIn(0f, bitmap.height - 1f)
                             val color = viewModel.pickColorFromBitmap(
@@ -247,7 +251,7 @@ fun MainScreen(
 
             // 左半屏图片覆盖（相册模式）
             val leftBitmap = uiState.leftImageBitmap
-            if (uiState.isLeftImageMode && leftBitmap != null) {
+            if (uiState.leftMode == LeftMode.ALBUM && leftBitmap != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
@@ -293,6 +297,40 @@ fun MainScreen(
                 }
             }
 
+            // 纯色模式：左半屏顶部显示"输入颜色"按钮
+            if (uiState.leftMode == LeftMode.COLOR) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .width(with(LocalDensity.current) { halfWidth.toDp() })
+                        .padding(top = 8.dp, start = 8.dp, end = 8.dp)
+                ) {
+                    Button(
+                        onClick = { showManualInput = true },
+                        modifier = Modifier.fillMaxWidth().height(36.dp)
+                    ) {
+                        Text("输入颜色", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // 相册模式：左半屏顶部显示"导入照片"按钮（点击才弹出照片选择框）
+            if (uiState.leftMode == LeftMode.ALBUM) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .width(with(LocalDensity.current) { halfWidth.toDp() })
+                        .padding(top = 8.dp, start = 8.dp, end = 8.dp)
+                ) {
+                    Button(
+                        onClick = { imagePickerLauncher.launch("image/*") },
+                        modifier = Modifier.fillMaxWidth().height(36.dp)
+                    ) {
+                        Text("导入照片", fontSize = 12.sp)
+                    }
+                }
+            }
+
             // 中间分隔线
             Box(
                 modifier = Modifier
@@ -302,11 +340,13 @@ fun MainScreen(
                     .background(MaterialTheme.colorScheme.primary)
             )
 
-            // 参照取色点（限制在左半屏）
+            // 参照取色点（限制在左半屏，纯色模式下圆圈内填充手动颜色）
             DraggablePicker(
                 radiusDp = uiState.pickerRadiusDp,
                 xRangeMin = 0f,
                 xRangeMax = halfWidth,
+                fillColor = if (uiState.leftMode == LeftMode.COLOR)
+                    Color(uiState.manualColor.androidColor) else null,
                 onPositionChanged = { offset ->
                     refPickerOffset = offset
                 }
@@ -335,28 +375,19 @@ fun MainScreen(
             ) {
                 ColorInfoBlock(
                     title = "参照色",
-                    color = correctedReference
+                    color = correctedReference,
+                    name = uiState.referenceColorName
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
+                // 只保留保存按钮，取消手动输入按钮
+                OutlinedButton(
+                    onClick = {
+                        saveCardColor = correctedReference
+                        saveCardName = "参照色"
+                        showSaveCardDialog = true
+                    },
+                    modifier = Modifier.height(32.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { showManualInput = true },
-                        modifier = Modifier.height(32.dp)
-                    ) {
-                        Text("手动输入", fontSize = 10.sp)
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    OutlinedButton(
-                        onClick = {
-                            saveCardColor = correctedReference
-                            saveCardName = "参照色"
-                            showSaveCardDialog = true
-                        },
-                        modifier = Modifier.height(32.dp)
-                    ) {
-                        Text("保存", fontSize = 10.sp)
-                    }
+                    Text("保存", fontSize = 10.sp)
                 }
                 Spacer(modifier = Modifier.height(4.dp))
             }
@@ -441,12 +472,12 @@ fun MainScreen(
         )
     }
 
-    // 手动输入弹窗
+    // 手动输入弹窗（纯色模式下使用，更新手动颜色和参照色）
     if (showManualInput) {
         ManualInputDialog(
-            initialColor = uiState.referenceColor,
+            initialColor = uiState.manualColor,
             onConfirm = { color ->
-                viewModel.updateReferenceColor(color)
+                viewModel.updateManualColor(color)
                 showManualInput = false
             },
             onDismiss = { showManualInput = false }
@@ -513,13 +544,28 @@ private fun TopBar(
     onPickerSizeIncrease: () -> Unit,
     onPickerSizeDecrease: () -> Unit,
     pickerRadius: Int,
+    leftMode: LeftMode,
     onPickImage: () -> Unit,
     onSwitchToCamera: () -> Unit,
-    isLeftImageMode: Boolean,
+    onSwitchToAlbum: () -> Unit,
+    onSwitchToColor: () -> Unit,
     onWhiteBalance: () -> Unit,
     onDryWetCalibrate: () -> Unit,
     onColorCard: () -> Unit
 ) {
+    // 按钮文字：显示当前模式名称
+    val switchButtonText = when (leftMode) {
+        LeftMode.CAMERA -> "相机"
+        LeftMode.ALBUM -> "相册"
+        LeftMode.COLOR -> "纯色"
+    }
+    val onSwitchClick = when (leftMode) {
+        // 相机模式下点击 → 切到相册模式（不弹框，由"导入照片"按钮触发选图）
+        LeftMode.CAMERA -> onSwitchToAlbum
+        LeftMode.ALBUM -> onSwitchToColor
+        LeftMode.COLOR -> onSwitchToCamera
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -529,11 +575,10 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = "调色工具",
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("调色", fontSize = 12.sp, color = Color.White)
+            Text("工具", fontSize = 12.sp, color = Color.White)
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -561,21 +606,13 @@ private fun TopBar(
                 Text("干湿校", fontSize = 10.sp, color = Color.White)
             }
             Spacer(modifier = Modifier.width(4.dp))
-            // 相册/相机切换按钮
+            // 三态切换按钮：相机→相册→纯色→相机
             OutlinedButton(
-                onClick = {
-                    if (isLeftImageMode) onSwitchToCamera() else onPickImage()
-                },
+                onClick = onSwitchClick,
                 modifier = Modifier.height(36.dp)
             ) {
-                Text(if (isLeftImageMode) "相机" else "相册", fontSize = 10.sp, color = Color.White)
+                Text(switchButtonText, fontSize = 10.sp, color = Color.White)
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = "${pickerRadius}dp",
-                fontSize = 11.sp,
-                color = Color.White
-            )
             Spacer(modifier = Modifier.width(4.dp))
             Button(
                 onClick = onPickerSizeDecrease,

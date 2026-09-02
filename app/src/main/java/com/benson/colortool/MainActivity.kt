@@ -3,6 +3,7 @@ package com.benson.colortool
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,8 +24,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 启用边到边显示，让内容延伸到系统栏后面
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // 强制状态栏不透明：清除透明标志 + 绘制系统栏背景 + 非边到边模式
+        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.statusBarColor = android.graphics.Color.GRAY
         setContent {
             ColorToolTheme {
                 Surface(

@@ -34,7 +34,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     val dryWetFactor: Flow<Float> = context.dataStore.data.map { prefs ->
-        prefs[KEY_DRY_WET_FACTOR] ?: 0.85f
+        prefs[KEY_DRY_WET_FACTOR] ?: 1.5f
     }
 
     val whiteBalanceGains: Flow<Triple<Float, Float, Float>> = context.dataStore.data.map { prefs ->

@@ -29,6 +29,7 @@ import kotlin.math.roundToInt
  * @param initialOffset 初始位置（相对于父容器）
  * @param xRangeMin x轴最小位置（相对于父容器，0表示不限制）
  * @param xRangeMax x轴最大位置（相对于父容器，0表示不限制）
+ * @param fillColor 圆圈内填充颜色（null表示透明，显示底层画面）
  * @param onPositionChanged 位置变化回调
  */
 @Composable
@@ -38,6 +39,7 @@ fun DraggablePicker(
     initialOffset: Offset = Offset.Zero,
     xRangeMin: Float = 0f,
     xRangeMax: Float = 0f,
+    fillColor: Color? = null,
     onPositionChanged: (Offset) -> Unit = {}
 ) {
     var offset by remember { mutableStateOf(initialOffset) }
@@ -46,7 +48,7 @@ fun DraggablePicker(
 
     val radius = radiusDp.dp
 
-    // 当范围和容器大小确定后，初始化位置
+    // 当范围和容器大小确定后，初始化位置（默认居中）
     LaunchedEffect(xRangeMin, xRangeMax, containerSize) {
         if (!initialized && xRangeMax > 0 && containerSize.first > 0 && containerSize.second > 0) {
             val centerX = (xRangeMin + xRangeMax) / 2f
@@ -95,16 +97,15 @@ fun DraggablePicker(
                     }
                 }
         ) {
+            // 填充色（纯色模式下覆盖底层画面）
+            if (fillColor != null) {
+                drawCircle(color = fillColor)
+            }
             // 外圈
             drawCircle(
                 color = Color.White,
                 style = Stroke(width = 4f),
                 alpha = 0.9f
-            )
-            // 内圈半透明
-            drawCircle(
-                color = Color.Black,
-                alpha = 0.2f
             )
             // 中心十字
             drawLine(
